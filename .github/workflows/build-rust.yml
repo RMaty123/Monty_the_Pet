@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: rust-monty
+        working-directory: .
     steps:
       - name: Stažení repozitáře
         uses: actions/checkout@v4
@@ -28,7 +28,7 @@ jobs:
       - name: Cache Cargo závislostí
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rust-monty
+          workspaces: .
 
       - name: Spuštění unit testů
         run: cargo test --verbose
@@ -39,7 +39,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     defaults:
       run:
-        working-directory: rust-monty
+        working-directory: .
     strategy:
       fail-fast: false
       matrix:
@@ -72,14 +72,14 @@ jobs:
       - name: Cache Cargo závislostí
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rust-monty
+          workspaces: .
 
       - name: Release kompilace (LTO + strip)
         run: cargo build --release
 
       - name: Přejmenování binárky
         shell: bash
-        run: cp "${{ matrix.binary }}" "../${{ matrix.artifact }}"
+        run: cp "${{ matrix.binary }}" "${{ matrix.artifact }}"
 
       - name: Nahrání artefaktu ke stažení
         uses: actions/upload-artifact@v4
