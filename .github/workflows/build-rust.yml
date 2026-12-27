@@ -1,0 +1,109 @@
+name: Build Monty the Pet (Rust)
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Testy logiky a atlasu
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust-monty
+    steps:
+      - name: Stažení repozitáře
+        uses: actions/checkout@v4
+
+      - name: Instalace Rust toolchainu
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo závislostí
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-monty
+
+      - name: Spuštění unit testů
+        run: cargo test --verbose
+
+  build:
+    name: Kompilace (${{ matrix.label }})
+    needs: test
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: rust-monty
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows x64
+            binary: target/release/monty-the-pet.exe
+            artifact: monty-pet-windows-x64.exe
+          - os: ubuntu-latest
+            label: Linux x64
+            binary: target/release/monty-the-pet
+            artifact: monty-pet-linux-x64
+          - os: macos-latest
+            label: macOS ARM64
+            binary: target/release/monty-the-pet
+            artifact: monty-pet-macos-arm64
+    steps:
+      - name: Stažení repozitáře
+        uses: actions/checkout@v4
+
+      - name: Instalace systémových knihoven (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxkbcommon-dev libwayland-dev pkg-config
+
+      - name: Instalace Rust toolchainu
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo závislostí
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-monty
+
+      - name: Release kompilace (LTO + strip)
+        run: cargo build --release
+
+      - name: Přejmenování binárky
+        shell: bash
+        run: cp "${{ matrix.binary }}" "../${{ matrix.artifact }}"
+
+      - name: Nahrání artefaktu ke stažení
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
+
+  release:
+    name: Vydání GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Stažení všech binárek
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-artifacts
+          merge-multiple: true
+
+      - name: Publikování GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist-artifacts/*
+          generate_release_notes: true
